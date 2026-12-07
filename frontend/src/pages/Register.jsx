@@ -61,21 +61,26 @@ function Register() {
       return;
     }
 
-    // Temporary frontend demonstration.
+    // TEMPORARY DEMO REGISTRATION
     // Actual account creation will be connected to FastAPI.
+    // Do not store passwords in localStorage.
 
-    navigate("/login");
+    const demoUser = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+    };
+
+    localStorage.setItem("recai_demo_user", JSON.stringify(demoUser));
+
+    navigate("/dashboard");
   }
 
   return (
     <main className="min-h-screen bg-[#090b0a] text-white">
-
       <div className="grid min-h-screen lg:grid-cols-2">
 
         {/* LEFT BRANDING */}
-
         <section className="relative hidden flex-col justify-between overflow-hidden border-r border-white/10 bg-[#101710] p-12 lg:flex">
-
           <div className="absolute -left-32 top-40 h-96 w-96 rounded-full bg-lime-400/10 blur-[120px]" />
 
           <Link to="/" className="relative z-10 text-3xl font-black">
@@ -83,7 +88,6 @@ function Register() {
           </Link>
 
           <div className="relative z-10 max-w-lg">
-
             <div className="mb-8 flex h-16 w-16 items-center justify-center rounded-2xl border border-lime-400/20 bg-lime-400/10 text-lime-400">
               <Sparkles size={34} />
             </div>
@@ -112,19 +116,15 @@ function Register() {
                 Build. Present. Connect.
               </p>
             </div>
-
           </div>
 
           <p className="relative z-10 text-xs tracking-widest text-gray-600">
             THE FUTURE OF PROFESSIONAL IDENTITY
           </p>
-
         </section>
 
         {/* REGISTRATION FORM */}
-
         <section className="flex items-center justify-center px-6 py-12">
-
           <div className="w-full max-w-md">
 
             <Link to="/" className="mb-10 inline-block text-2xl font-black lg:hidden">
@@ -132,7 +132,6 @@ function Register() {
             </Link>
 
             <div className="mb-8">
-
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-lime-400/20 bg-lime-400/10 px-4 py-2 text-xs text-lime-300">
                 <Sparkles size={14} />
                 Start your journey
@@ -145,18 +144,19 @@ function Register() {
               <p className="mt-4 text-sm leading-7 text-gray-400">
                 Join RECA_AI and give your career a new identity.
               </p>
-
             </div>
 
             <form onSubmit={handleRegister} className="space-y-5">
-
               <div>
                 <label className="mb-2 block text-sm text-gray-300">
                   Full name
                 </label>
 
                 <div className="relative">
-                  <UserRound className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={18}/>
+                  <UserRound
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+                    size={18}
+                  />
 
                   <input
                     type="text"
@@ -175,7 +175,10 @@ function Register() {
                 </label>
 
                 <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={18}/>
+                  <Mail
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+                    size={18}
+                  />
 
                   <input
                     type="email"
@@ -194,7 +197,10 @@ function Register() {
                 </label>
 
                 <div className="relative">
-                  <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={18}/>
+                  <LockKeyhole
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+                    size={18}
+                  />
 
                   <input
                     type={showPassword ? "text" : "password"}
@@ -211,7 +217,7 @@ function Register() {
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500"
                     aria-label="Toggle password visibility"
                   >
-                    {showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
               </div>
@@ -222,7 +228,10 @@ function Register() {
                 </label>
 
                 <div className="relative">
-                  <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={18}/>
+                  <LockKeyhole
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+                    size={18}
+                  />
 
                   <input
                     type={showConfirm ? "text" : "password"}
@@ -239,13 +248,16 @@ function Register() {
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500"
                     aria-label="Toggle confirm password visibility"
                   >
-                    {showConfirm ? <EyeOff size={18}/> : <Eye size={18}/>}
+                    {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
               </div>
 
               {error && (
-                <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400"
+                >
                   {error}
                 </p>
               )}
@@ -255,24 +267,27 @@ function Register() {
                 className="flex w-full items-center justify-center gap-3 rounded-xl bg-lime-400 py-4 font-bold text-black transition hover:bg-lime-300"
               >
                 Create My Account
-                <ArrowRight size={18}/>
+                <ArrowRight size={18} />
               </button>
-
             </form>
 
             <p className="mt-8 text-center text-sm text-gray-400">
               Already have an account?{" "}
-              <Link to="/login" className="font-semibold text-lime-400 hover:text-lime-300">
+              <Link
+                to="/login"
+                className="font-semibold text-lime-400 hover:text-lime-300"
+              >
                 Sign in
               </Link>
             </p>
 
-            <Link to="/" className="mt-8 block text-center text-xs text-gray-600 hover:text-lime-400">
+            <Link
+              to="/"
+              className="mt-8 block text-center text-xs text-gray-600 hover:text-lime-400"
+            >
               ← Back to homepage
             </Link>
-
           </div>
-
         </section>
       </div>
     </main>
