@@ -13,6 +13,7 @@ import {
   Menu,
   X,
   ArrowUpRight,
+  ArrowRight,
   Sparkles,
   ChevronRight,
   UserRound,
@@ -27,7 +28,7 @@ import {
   Pencil,
   CircleCheck,
   MessageCircle,
-  ShieldCheck,
+  Share2,
 } from "lucide-react";
 
 const navigation = [
@@ -802,64 +803,66 @@ function Dashboard() {
             </div>
           </section>
 
-          {/* Presentation shortcut */}
-          <section className="flex flex-col justify-between gap-4 rounded-2xl border border-[#a3e635]/15 bg-[#111512] p-5 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-[#a3e635]/10 p-3 text-[#b5ff65]">
-                <Sparkles size={21} />
-              </div>
-
-              <div>
-                <h3 className="text-sm font-semibold text-white">
-                  Avatar Presentation Studio
-                </h3>
-                <p className="mt-1 text-xs text-[#858d83]">
-                  Preview your digital introduction.
-                </p>
-              </div>
-            </div>
-            <Link
-  to="/share-profile"
-  className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 transition hover:border-lime-300/40 hover:bg-lime-300/5"
->
-  <div className="rounded-xl bg-violet-400/10 p-3 text-violet-300">
-    <Share2 size={20} />
-  </div>
-
-  <div className="flex-1">
-    <h3 className="font-semibold text-white">Share Digital Resume</h3>
-    <p className="text-xs text-gray-400">
-      Create and share your professional profile
-    </p>
-  </div>
-
-  <ArrowRight size={18} className="text-lime-300" />
-</Link>
-            <Link
-  to="/job-presentation"
-  className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 transition hover:border-lime-300/40 hover:bg-lime-300/5"
->
-  <div className="rounded-xl bg-lime-300/10 p-3 text-lime-300">
-    <BriefcaseBusiness size={20} />
-  </div>
-
-  <div className="flex-1">
-    <h3 className="font-semibold text-white">
-      Job-Specific Presentation
-    </h3>
-    <p className="text-xs text-gray-400">
-      Prepare your profile for a target role
-    </p>
-  </div>
-
-  <ArrowRight size={18} className="text-lime-300" />
-</Link>
+          {/* Presentation and profile shortcuts */}
+          <section className="grid gap-4 lg:grid-cols-3">
             <Link
               to="/avatar-presentation"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#a3e635]/25 px-4 py-3 text-xs font-semibold text-[#b5ff65] hover:bg-[#a3e635]/10"
+              className="flex items-center gap-3 rounded-xl border border-[#a3e635]/15 bg-[#111512] p-4 transition hover:border-[#a3e635]/40 hover:bg-[#a3e635]/[0.04]"
             >
-              Open Presentation
-              <ArrowUpRight size={15} />
+              <div className="rounded-xl bg-[#a3e635]/10 p-3 text-[#b5ff65]">
+                <Sparkles size={20} />
+              </div>
+
+              <div className="flex-1">
+                <h3 className="font-semibold text-white">
+                  Avatar Presentation Studio
+                </h3>
+                <p className="text-xs text-[#858d83]">
+                  Preview your digital introduction
+                </p>
+              </div>
+
+              <ArrowRight size={18} className="text-[#b5ff65]" />
+            </Link>
+
+            <Link
+              to="/share-profile"
+              className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 transition hover:border-lime-300/40 hover:bg-lime-300/5"
+            >
+              <div className="rounded-xl bg-violet-400/10 p-3 text-violet-300">
+                <Share2 size={20} />
+              </div>
+
+              <div className="flex-1">
+                <h3 className="font-semibold text-white">
+                  Share Digital Resume
+                </h3>
+                <p className="text-xs text-gray-400">
+                  Create and share your professional profile
+                </p>
+              </div>
+
+              <ArrowRight size={18} className="text-lime-300" />
+            </Link>
+
+            <Link
+              to="/job-presentation"
+              className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 transition hover:border-lime-300/40 hover:bg-lime-300/5"
+            >
+              <div className="rounded-xl bg-lime-300/10 p-3 text-lime-300">
+                <BriefcaseBusiness size={20} />
+              </div>
+
+              <div className="flex-1">
+                <h3 className="font-semibold text-white">
+                  Job-Specific Presentation
+                </h3>
+                <p className="text-xs text-gray-400">
+                  Prepare your profile for a target role
+                </p>
+              </div>
+
+              <ArrowRight size={18} className="text-lime-300" />
             </Link>
           </section>
 
