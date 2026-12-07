@@ -33,21 +33,25 @@ function Login() {
       return;
     }
 
-    // Temporary frontend demonstration.
-    // Real authentication will be connected to FastAPI later.
+    // TEMPORARY DEMO LOGIN
+    // Real authentication will be connected to FastAPI.
 
-    navigate("/register");
+    const demoUser = {
+      email: email.trim(),
+      remember,
+    };
+
+    localStorage.setItem("recai_demo_user", JSON.stringify(demoUser));
+
+    navigate("/dashboard");
   }
 
   return (
     <main className="min-h-screen bg-[#090b0a] text-white">
-
       <div className="grid min-h-screen lg:grid-cols-2">
 
         {/* LEFT BRANDING PANEL */}
-
         <section className="relative hidden flex-col justify-between overflow-hidden border-r border-white/10 bg-[#101710] p-12 lg:flex">
-
           <div className="absolute -left-32 top-40 h-96 w-96 rounded-full bg-lime-400/10 blur-[120px]" />
 
           <Link to="/" className="relative z-10 text-3xl font-black">
@@ -55,7 +59,6 @@ function Login() {
           </Link>
 
           <div className="relative z-10 max-w-lg">
-
             <div className="mb-8 flex h-16 w-16 items-center justify-center rounded-2xl border border-lime-400/20 bg-lime-400/10 text-lime-400">
               <Fingerprint size={34} />
             </div>
@@ -76,7 +79,6 @@ function Login() {
             </p>
 
             <div className="mt-12 space-y-5">
-
               <div className="flex items-center gap-4">
                 <ShieldCheck className="text-lime-400" />
                 <span className="text-sm text-gray-300">
@@ -90,20 +92,16 @@ function Login() {
                   Intelligent career experiences
                 </span>
               </div>
-
             </div>
           </div>
 
           <p className="relative z-10 text-xs tracking-widest text-gray-600">
             THE FUTURE OF PROFESSIONAL IDENTITY
           </p>
-
         </section>
 
         {/* LOGIN FORM */}
-
         <section className="flex items-center justify-center px-6 py-12">
-
           <div className="w-full max-w-md">
 
             <Link to="/" className="mb-12 inline-block text-2xl font-black lg:hidden">
@@ -111,7 +109,6 @@ function Login() {
             </Link>
 
             <div className="mb-10">
-
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-lime-400/20 bg-lime-400/10 px-4 py-2 text-xs text-lime-300">
                 <Sparkles size={14} />
                 Welcome back
@@ -124,11 +121,9 @@ function Login() {
               <p className="mt-4 text-sm leading-7 text-gray-400">
                 Continue building your digital professional identity.
               </p>
-
             </div>
 
             <form onSubmit={handleLogin} className="space-y-6">
-
               <div>
                 <label className="mb-2 block text-sm text-gray-300">
                   Email address
@@ -149,7 +144,6 @@ function Login() {
                 </label>
 
                 <div className="relative">
-
                   <input
                     type={showPassword ? "text" : "password"}
                     placeholder="Enter your password"
@@ -166,12 +160,10 @@ function Login() {
                   >
                     {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                   </button>
-
                 </div>
               </div>
 
               <div className="flex items-center justify-between text-sm">
-
                 <label className="flex cursor-pointer items-center gap-2 text-gray-400">
                   <input
                     type="checkbox"
@@ -185,15 +177,19 @@ function Login() {
                 <button
                   type="button"
                   className="text-lime-400 hover:text-lime-300"
-                  onClick={() => setError("Password recovery will be available after backend integration.")}
+                  onClick={() =>
+                    setError("Password recovery will be available after backend integration.")
+                  }
                 >
                   Forgot password?
                 </button>
-
               </div>
 
               {error && (
-                <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400"
+                >
                   {error}
                 </p>
               )}
@@ -205,7 +201,6 @@ function Login() {
                 Sign In
                 <ArrowRight size={18} />
               </button>
-
             </form>
 
             <div className="my-8 flex items-center gap-4">
@@ -216,17 +211,21 @@ function Login() {
 
             <p className="text-center text-sm text-gray-400">
               Don't have an account?{" "}
-              <Link to="/register" className="font-semibold text-lime-400 hover:text-lime-300">
+              <Link
+                to="/register"
+                className="font-semibold text-lime-400 hover:text-lime-300"
+              >
                 Create account
               </Link>
             </p>
 
-            <Link to="/" className="mt-10 block text-center text-xs text-gray-600 hover:text-lime-400">
+            <Link
+              to="/"
+              className="mt-10 block text-center text-xs text-gray-600 hover:text-lime-400"
+            >
               ← Back to homepage
             </Link>
-
           </div>
-
         </section>
       </div>
     </main>
