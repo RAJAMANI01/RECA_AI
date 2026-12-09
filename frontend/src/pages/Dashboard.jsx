@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import API from "../api";
 import {
   LayoutDashboard,
   GraduationCap,
@@ -8,8 +9,6 @@ import {
   FolderKanban,
   BriefcaseBusiness,
   Settings,
-  Search,
-  Bell,
   Menu,
   X,
   ArrowUpRight,
@@ -21,14 +20,16 @@ import {
   FileText,
   Bot,
   Plus,
-  ExternalLink,
-  MapPin,
   Mic2,
   Languages,
   Pencil,
   CircleCheck,
   MessageCircle,
   Share2,
+  LogOut,
+  Award,
+  Mail,
+  Phone,
 } from "lucide-react";
 
 const navigation = [
@@ -39,32 +40,14 @@ const navigation = [
   { label: "Experience", icon: BriefcaseBusiness, id: "experience" },
 ];
 
-const skills = [
-  { name: "Python", level: 85, category: "Programming" },
-  { name: "Java", level: 75, category: "Programming" },
-  { name: "JavaScript", level: 80, category: "Web Development" },
-  { name: "React", level: 70, category: "Web Development" },
-  { name: "SQL", level: 78, category: "Database" },
-];
-
-const projects = [
-  {
-    name: "Social Media Sentiment Analysis",
-    description:
-      "A machine learning project that classifies social media text into sentiment categories.",
-    tags: ["Python", "Machine Learning", "NLP"],
-    icon: TrendingUp,
-    color: "lime",
-  },
-  {
-    name: "TechScope",
-    description:
-      "A company intelligence and career discovery platform for job seekers.",
-    tags: ["Next.js", "Node.js", "PostgreSQL"],
-    icon: Code2,
-    color: "violet",
-  },
-];
+function readLocalStorage(key) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : null;
+  } catch {
+    return null;
+  }
+}
 
 function SectionHeading({ title, subtitle, action }) {
   return (
@@ -89,7 +72,6 @@ function StatCard({ icon: Icon, label, value, note, accent }) {
         </div>
         <ArrowUpRight size={17} className="text-[#70776f]" />
       </div>
-
       <p className="mt-5 text-sm text-[#929991]">{label}</p>
       <h3 className="mt-1 text-3xl font-semibold text-white">{value}</h3>
       <p className="mt-2 text-xs text-[#737b72]">{note}</p>
@@ -97,22 +79,158 @@ function StatCard({ icon: Icon, label, value, note, accent }) {
   );
 }
 
+function EmptyState({ icon: Icon, title, description }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-white/10 bg-[#111512] p-7">
+      <div className="flex items-start gap-4">
+        <div className="rounded-xl bg-white/[0.05] p-3 text-[#a3e635]">
+          <Icon size={22} />
+        </div>
+        <div>
+          <h3 className="font-semibold text-white">{title}</h3>
+          <p className="mt-2 text-sm leading-6 text-[#858d83]">
+            {description}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Dashboard() {
+  const navigate = useNavigate();
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
-  const [preferences, setPreferences] = useState(null);
+  const [profileOpen, setProfileOpen] = useState(false);
 
+  const [currentUser] = useState(() =>
+    readLocalStorage("recai_demo_user")
+  );
+
+  const [preferences] = useState(() =>
+    readLocalStorage("recai_avatar_preferences")
+  );
+
+  const [resumeData, setResumeData] = useState(() =>
+    readLocalStorage("recai_resume_data")
+  );
+
+  const [resumeLoading, setResumeLoading] = useState(true);
+  const [resumeError, setResumeError] = useState("");
+
+  // Fetch the latest resume saved in the backend database.
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("recai_avatar_preferences");
+    let cancelled = false;
 
-      if (saved) {
-        setPreferences(JSON.parse(saved));
+    async function fetchLatestResume() {
+      if (!currentUser?.id) {
+        setResumeLoading(false);
+        setResumeError("User information is unavailable. Please log in again.");
+        return;
       }
-    } catch {
-      setPreferences(null);
+
+      try {
+        setResumeLoading(true);
+        setResumeError("");
+
+        const response = await API.get("/resume/latest", {
+          params: { user_id: currentUser.id },
+        });
+
+        const savedResume = response.data?.resume;
+        const latestResumeData = savedResume?.resume_data;
+
+        if (!latestResumeData) {
+          throw new Error("Resume data was not found in the server response.");
+        }
+
+        if (!cancelled) {
+          setResumeData(latestResumeData);
+
+          localStorage.setItem(
+            "recai_resume_data",
+            JSON.stringify(latestResumeData)
+          );
+
+          localStorage.setItem(
+            "recai_resume_id",
+            String(savedResume.id)
+          );
+        }
+      } catch (error) {
+        console.error("Resume loading error:", error);
+
+        if (!cancelled) {
+          setResumeError(
+            error.response?.data?.detail ||
+              error.message ||
+              "Unable to load your saved resume."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setResumeLoading(false);
+        }
+      }
     }
+
+    fetchLatestResume();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser]);
+
+  // Listen for resume changes from another browser tab.
+  useEffect(() => {
+    function handleStorageChange(event) {
+      if (event.key === "recai_resume_data") {
+        setResumeData(readLocalStorage("recai_resume_data"));
+      }
+    }
+
+    window.addEventListener("storage", handleStorageChange);
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+    };
   }, []);
+
+  const education = Array.isArray(resumeData?.education)
+    ? resumeData.education
+    : [];
+
+  const skills = Array.isArray(resumeData?.skills)
+    ? resumeData.skills
+    : [];
+
+  const projects = Array.isArray(resumeData?.projects)
+    ? resumeData.projects
+    : [];
+
+  const internships = Array.isArray(resumeData?.internships)
+    ? resumeData.internships
+    : [];
+
+  const certifications = Array.isArray(resumeData?.certifications)
+    ? resumeData.certifications
+    : [];
+
+  const achievements = Array.isArray(resumeData?.achievements)
+    ? resumeData.achievements
+    : [];
+
+  const candidateName =
+    resumeData?.full_name || currentUser?.name || "Your Name";
+
+  const hasResume = Boolean(resumeData);
+
+  function handleLogout() {
+    localStorage.removeItem("recai_demo_user");
+    setProfileOpen(false);
+    navigate("/login");
+  }
 
   function navigateToSection(id) {
     setActiveSection(id);
@@ -145,7 +263,6 @@ function Dashboard() {
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#a3e635] text-[#10140d]">
               <Sparkles size={21} />
             </div>
-
             <span className="text-xl font-bold tracking-tight text-white">
               RECA<span className="text-[#a3e635]">_AI</span>
             </span>
@@ -182,7 +299,6 @@ function Dashboard() {
                 >
                   <Icon size={18} />
                   {item.label}
-
                   {active && (
                     <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#a3e635]" />
                   )}
@@ -259,34 +375,77 @@ function Dashboard() {
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigateToSection("skills")}
+            <Link
+              to="/upload"
               className="hidden items-center gap-2 rounded-xl border border-white/[0.08] bg-[#111512] px-3 py-2 text-xs text-[#929991] transition hover:border-[#a3e635]/30 sm:flex"
             >
-              <Search size={15} />
-              Explore skills
-            </button>
+              <FileText size={15} />
+              Upload resume
+            </Link>
 
-            <button
-              title="No new notifications"
-              className="relative rounded-xl border border-white/[0.08] p-2.5 text-[#929991] hover:text-white"
-            >
-              <Bell size={18} />
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileOpen(!profileOpen)}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#a3e635]/30 bg-[#a3e635]/10 text-sm font-bold text-[#b5ff65] transition hover:bg-[#a3e635]/20"
+                aria-label="Open profile menu"
+              >
+                {(currentUser?.name || candidateName || "R")
+                  .charAt(0)
+                  .toUpperCase()}
+              </button>
 
-            <div className="flex h-9 w-9 items-center justify-center rounded-full border border-[#a3e635]/30 bg-[#a3e635]/10 text-sm font-bold text-[#b5ff65]">
-              R
+              {profileOpen && (
+                <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-white/10 bg-[#151a16] p-4 shadow-xl">
+                  <p className="font-semibold text-white">
+                    {currentUser?.name || candidateName}
+                  </p>
+
+                  <p className="mt-1 break-all text-xs text-[#929991]">
+                    {resumeData?.email ||
+                      currentUser?.email ||
+                      "No email available"}
+                  </p>
+
+                  <div className="my-3 border-t border-white/10" />
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-400 transition hover:bg-red-400/10"
+                  >
+                    <LogOut size={16} />
+                    Logout
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
 
         <div className="mx-auto max-w-[1500px] space-y-9 p-5 md:p-8">
-          {/* Welcome */}
+          {/* Loading and error status */}
+          {resumeLoading && (
+            <div className="rounded-xl border border-[#a3e635]/20 bg-[#a3e635]/[0.06] px-4 py-3 text-sm text-[#b5ff65]">
+              Loading your latest resume from the database...
+            </div>
+          )}
+
+          {!resumeLoading && resumeError && (
+            <div className="rounded-xl border border-orange-400/20 bg-orange-400/[0.06] px-4 py-3 text-sm text-orange-300">
+              {resumeError}
+              {hasResume && (
+                <span className="block mt-1 text-xs text-[#929991]">
+                  Showing the resume data already saved in this browser.
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Overview */}
           <section id="overview" className="scroll-mt-24">
             <div className="relative overflow-hidden rounded-3xl border border-[#a3e635]/15 bg-gradient-to-br from-[#151d14] via-[#111512] to-[#171127] p-6 md:p-9">
               <div className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-[#a3e635]/10 blur-[90px]" />
-
-              <div className="pointer-events-none absolute bottom-[-100px] right-[25%] h-60 w-60 rounded-full bg-violet-500/10 blur-[90px]" />
 
               <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
                 <div className="max-w-2xl">
@@ -296,17 +455,16 @@ function Dashboard() {
                   </div>
 
                   <h2 className="text-3xl font-semibold leading-tight tracking-tight text-white md:text-4xl">
-                    Build your career.
+                    Welcome, {candidateName}!
                     <br />
                     <span className="text-[#b5ff65]">
-                      Show your potential.
+                      Your career. Your identity.
                     </span>
                   </h2>
 
                   <p className="mt-4 max-w-lg text-sm leading-7 text-[#a0a99e]">
-                    Your skills, projects and achievements deserve more than a
-                    traditional resume. Create your interactive digital
-                    professional identity with RECA_AI.
+                    {resumeData?.professional_summary ||
+                      "Your skills, projects and achievements deserve more than a traditional resume. Explore your professional identity with RECA_AI."}
                   </p>
 
                   <div className="mt-7 flex flex-wrap gap-3">
@@ -329,7 +487,6 @@ function Dashboard() {
                   </div>
                 </div>
 
-                {/* Avatar preview */}
                 <div className="relative mx-auto flex h-52 w-52 shrink-0 items-center justify-center lg:mr-8">
                   <div className="absolute inset-0 rounded-full border border-[#a3e635]/10" />
                   <div className="absolute inset-4 rounded-full border border-dashed border-[#a3e635]/20" />
@@ -353,45 +510,51 @@ function Dashboard() {
             <StatCard
               icon={FileText}
               label="Resume Status"
-              value="Pending"
-              note="Resume analysis not connected"
+              value={hasResume ? "Analyzed" : "Pending"}
+              note={hasResume ? "Resume data loaded" : "Upload your resume"}
               accent="text-[#b5ff65]"
             />
 
             <StatCard
               icon={Code2}
-              label="Skills Added"
-              value="05"
-              note="Illustrative dashboard data"
+              label="Skills"
+              value={skills.length}
+              note="Extracted from your resume"
               accent="text-violet-400"
             />
 
             <StatCard
               icon={FolderKanban}
               label="Projects"
-              value="02"
-              note="Illustrative dashboard data"
+              value={projects.length}
+              note="Extracted from your resume"
               accent="text-sky-400"
             />
 
             <StatCard
               icon={TrendingUp}
-              label="Profile Status"
-              value="Setup"
-              note="Complete your professional profile"
+              label="Experience"
+              value={internships.length}
+              note="Internships extracted"
               accent="text-orange-300"
             />
           </section>
 
-          {/* Professional profile and preferences */}
+          {/* Professional Profile */}
           <section className="grid gap-5 xl:grid-cols-3">
             <div className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6 xl:col-span-2">
               <SectionHeading
                 title="Professional Profile"
-                subtitle="Your digital identity at a glance"
+                subtitle="Information extracted from your resume"
                 action={
-                  <span className="rounded-full border border-orange-400/20 bg-orange-400/10 px-3 py-1 text-[10px] text-orange-300">
-                    Awaiting resume analysis
+                  <span
+                    className={`rounded-full border px-3 py-1 text-[10px] ${
+                      hasResume
+                        ? "border-[#a3e635]/20 bg-[#a3e635]/10 text-[#b5ff65]"
+                        : "border-orange-400/20 bg-orange-400/10 text-orange-300"
+                    }`}
+                  >
+                    {hasResume ? "Resume analyzed" : "Resume pending"}
                   </span>
                 }
               />
@@ -401,57 +564,56 @@ function Dashboard() {
                   <UserRound size={38} className="text-[#b5ff65]" />
                 </div>
 
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <h3 className="text-xl font-semibold text-white">
-                    Your Name
+                    {candidateName}
                   </h3>
 
                   <p className="mt-1 text-sm text-[#929991]">
-                    Add your professional headline
+                    {resumeData?.professional_summary ||
+                      "Professional summary not provided in resume"}
                   </p>
 
                   <div className="mt-3 flex flex-wrap gap-3 text-xs text-[#858d83]">
-                    <span className="flex items-center gap-1.5">
-                      <MapPin size={13} />
-                      Location not added
-                    </span>
+                    {resumeData?.email && (
+                      <span className="flex items-center gap-1.5">
+                        <Mail size={13} />
+                        {resumeData.email}
+                      </span>
+                    )}
 
-                    <span className="flex items-center gap-1.5">
-                      <GraduationCap size={14} />
-                      Education pending
-                    </span>
+                    {resumeData?.phone && (
+                      <span className="flex items-center gap-1.5">
+                        <Phone size={13} />
+                        {resumeData.phone}
+                      </span>
+                    )}
                   </div>
                 </div>
-
-                <Link
-                  to="/upload"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#a3e635]/20 px-4 py-2.5 text-xs font-semibold text-[#b5ff65] hover:bg-[#a3e635]/10"
-                >
-                  <Plus size={15} />
-                  Upload resume
-                </Link>
               </div>
 
-              <div className="mt-6 rounded-xl border border-dashed border-white/10 bg-black/20 p-5">
-                <div className="flex items-center gap-3">
-                  <div className="rounded-lg bg-white/[0.05] p-2 text-[#929991]">
-                    <FileText size={18} />
-                  </div>
-
-                  <div>
-                    <p className="text-sm font-medium text-white">
-                      Your profile is waiting
-                    </p>
-
-                    <p className="mt-1 text-xs text-[#777f76]">
-                      Upload a resume to start building your profile.
-                    </p>
-                  </div>
+              {!hasResume && (
+                <div className="mt-6">
+                  <EmptyState
+                    icon={FileText}
+                    title="Your resume data is not available"
+                    description="Upload and analyze your resume to display your actual professional information here."
+                  />
                 </div>
+              )}
+
+              <div className="mt-6">
+                <Link
+                  to="/upload"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#a3e635]/20 px-4 py-2.5 text-xs font-semibold text-[#b5ff65] hover:bg-[#a3e635]/10"
+                >
+                  <Plus size={15} />
+                  Upload another resume
+                </Link>
               </div>
             </div>
 
-            {/* Preferences */}
+            {/* Avatar preferences */}
             <div className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6">
               <SectionHeading
                 title="Avatar Preferences"
@@ -463,7 +625,6 @@ function Dashboard() {
                   <div className="rounded-lg bg-[#a3e635]/10 p-2 text-[#b5ff65]">
                     <UserRound size={18} />
                   </div>
-
                   <div className="min-w-0">
                     <p className="text-xs text-[#777f76]">Avatar style</p>
                     <p className="truncate text-sm font-medium text-white">
@@ -476,7 +637,6 @@ function Dashboard() {
                   <div className="rounded-lg bg-violet-400/10 p-2 text-violet-300">
                     <Languages size={18} />
                   </div>
-
                   <div>
                     <p className="text-xs text-[#777f76]">Language</p>
                     <p className="text-sm font-medium text-white">
@@ -489,7 +649,6 @@ function Dashboard() {
                   <div className="rounded-lg bg-sky-400/10 p-2 text-sky-300">
                     <Mic2 size={18} />
                   </div>
-
                   <div>
                     <p className="text-xs text-[#777f76]">Voice style</p>
                     <p className="text-sm font-medium text-white">
@@ -513,259 +672,256 @@ function Dashboard() {
           <section id="education" className="scroll-mt-24">
             <SectionHeading
               title="Education"
-              subtitle="Your academic background"
-              action={
-                <button
-                  onClick={() =>
-                    alert("Education editing will be connected later.")
-                  }
-                  className="flex items-center gap-2 text-xs font-semibold text-[#b5ff65]"
-                >
-                  <Plus size={15} />
-                  Add education
-                </button>
-              }
+              subtitle="Your academic background from your resume"
             />
 
-            <div className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6">
-              <div className="flex items-start gap-4">
-                <div className="rounded-xl bg-violet-400/10 p-3 text-violet-300">
-                  <GraduationCap size={22} />
-                </div>
-
-                <div>
-                  <h3 className="font-semibold text-white">
-                    Education details pending
-                  </h3>
-
-                  <p className="mt-2 text-sm leading-6 text-[#858d83]">
-                    Your degree, institution, graduation year and academic
-                    achievements will appear here after your profile is
-                    completed.
-                  </p>
-                </div>
+            {education.length > 0 ? (
+              <div className="space-y-4">
+                {education.map((item, index) => (
+                  <div
+                    key={index}
+                    className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6"
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className="rounded-xl bg-violet-400/10 p-3 text-violet-300">
+                        <GraduationCap size={22} />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-white">
+                          {item.degree || "Degree not specified"}
+                        </h3>
+                        <p className="mt-1 text-sm text-[#b5ff65]">
+                          {item.institution || "Institution not specified"}
+                        </p>
+                        {item.graduation_year && (
+                          <p className="mt-2 text-xs text-[#858d83]">
+                            Graduation: {item.graduation_year}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </div>
+            ) : (
+              <EmptyState
+                icon={GraduationCap}
+                title="No education details extracted"
+                description="Education details will appear here when they are available in your analyzed resume."
+              />
+            )}
           </section>
 
           {/* Skills */}
           <section id="skills" className="scroll-mt-24">
             <SectionHeading
               title="Skills & Expertise"
-              subtitle="Illustrative sample skills — replace with verified profile data"
-              action={
-                <button
-                  onClick={() =>
-                    alert("Skill editing will be connected later.")
-                  }
-                  className="flex items-center gap-2 text-xs font-semibold text-[#b5ff65]"
-                >
-                  <Plus size={15} />
-                  Add skill
-                </button>
-              }
+              subtitle="Skills extracted from your actual resume"
             />
 
-            <div className="grid gap-5 lg:grid-cols-2">
+            {skills.length > 0 ? (
               <div className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6">
-                <div className="mb-6 flex items-center justify-between">
+                <div className="mb-5 flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-white">
-                    Technical Skills
+                    Verified Resume Skills
                   </h3>
-
-                  <span className="text-[10px] text-[#737b72]">
-                    Demo values
+                  <span className="text-xs text-[#737b72]">
+                    {skills.length} skills
                   </span>
                 </div>
 
-                <div className="space-y-6">
-                  {skills.map((skill) => (
-                    <div key={skill.name}>
-                      <div className="mb-2 flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium text-white">
-                            {skill.name}
-                          </p>
-
-                          <p className="mt-0.5 text-[10px] text-[#737b72]">
-                            {skill.category}
-                          </p>
-                        </div>
-
-                        <span className="text-xs font-semibold text-[#b5ff65]">
-                          {skill.level}%
-                        </span>
-                      </div>
-
-                      <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#84cc16] to-[#b5ff65]"
-                          style={{ width: `${skill.level}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6">
-                <h3 className="text-sm font-semibold text-white">
-                  Skill Categories
-                </h3>
-
-                <p className="mt-1 text-xs text-[#737b72]">
-                  Example categories for your future profile
-                </p>
-
-                <div className="mt-6 flex flex-wrap gap-3">
-                  {[
-                    ["Programming", "bg-[#a3e635]/10 text-[#b5ff65]"],
-                    ["Frontend", "bg-violet-400/10 text-violet-300"],
-                    ["Backend", "bg-sky-400/10 text-sky-300"],
-                    ["Database", "bg-orange-400/10 text-orange-300"],
-                    ["AI / ML", "bg-pink-400/10 text-pink-300"],
-                    ["Cloud", "bg-cyan-400/10 text-cyan-300"],
-                  ].map(([name, style]) => (
+                <div className="flex flex-wrap gap-3">
+                  {skills.map((skill, index) => (
                     <span
-                      key={name}
-                      className={`rounded-xl px-4 py-3 text-xs font-medium ${style}`}
+                      key={`${skill}-${index}`}
+                      className="rounded-xl border border-[#a3e635]/15 bg-[#a3e635]/[0.07] px-4 py-3 text-sm font-medium text-[#c8f99a]"
                     >
-                      {name}
+                      {skill}
                     </span>
                   ))}
                 </div>
 
-                <div className="mt-8 rounded-xl border border-white/[0.06] bg-black/20 p-4">
-                  <div className="flex items-center gap-2 text-[#b5ff65]">
-                    <Sparkles size={16} />
-                    <p className="text-xs font-semibold">AI Skill Insights</p>
-                  </div>
-
-                  <p className="mt-2 text-xs leading-6 text-[#858d83]">
-                    Once resume analysis is connected, RECA_AI can help
-                    organize your skills and explain which resume evidence
-                    supports each one.
-                  </p>
-                </div>
+                <p className="mt-6 text-xs leading-5 text-[#737b72]">
+                  These skills were extracted from your resume. No proficiency
+                  percentages have been assumed.
+                </p>
               </div>
-            </div>
+            ) : (
+              <EmptyState
+                icon={Code2}
+                title="No skills extracted"
+                description="Skills explicitly mentioned in your resume will appear here. RECA_AI will not invent skills or proficiency levels."
+              />
+            )}
           </section>
 
           {/* Projects */}
           <section id="projects" className="scroll-mt-24">
             <SectionHeading
               title="Featured Projects"
-              subtitle="Example projects shown for dashboard layout"
-              action={
-                <button
-                  onClick={() =>
-                    alert("Project editing will be connected later.")
-                  }
-                  className="flex items-center gap-2 text-xs font-semibold text-[#b5ff65]"
-                >
-                  <Plus size={15} />
-                  Add project
-                </button>
-              }
+              subtitle="Projects extracted from your resume"
             />
 
-            <div className="grid gap-5 xl:grid-cols-2">
-              {projects.map((project) => {
-                const Icon = project.icon;
-
-                return (
+            {projects.length > 0 ? (
+              <div className="grid gap-5 xl:grid-cols-2">
+                {projects.map((project, index) => (
                   <div
-                    key={project.name}
-                    className="group rounded-2xl border border-white/[0.07] bg-[#111512] p-6 transition hover:-translate-y-1 hover:border-[#a3e635]/25"
+                    key={index}
+                    className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6 transition hover:border-[#a3e635]/25"
                   >
                     <div className="flex items-start justify-between">
-                      <div
-                        className={`rounded-xl p-3 ${
-                          project.color === "lime"
-                            ? "bg-[#a3e635]/10 text-[#b5ff65]"
-                            : "bg-violet-400/10 text-violet-300"
-                        }`}
-                      >
-                        <Icon size={22} />
+                      <div className="rounded-xl bg-[#a3e635]/10 p-3 text-[#b5ff65]">
+                        <FolderKanban size={22} />
                       </div>
-
                       <span className="rounded-full border border-white/[0.07] px-3 py-1 text-[10px] text-[#777f76]">
-                        Demo project
+                        Resume project
                       </span>
                     </div>
 
                     <h3 className="mt-5 text-lg font-semibold text-white">
-                      {project.name}
+                      {project.name || "Project name not specified"}
                     </h3>
 
-                    <p className="mt-2 min-h-12 text-sm leading-6 text-[#858d83]">
-                      {project.description}
+                    <p className="mt-2 text-sm leading-6 text-[#858d83]">
+                      {project.description ||
+                        "No project description was provided in the resume."}
                     </p>
 
-                    <div className="mt-5 flex flex-wrap gap-2">
-                      {project.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-lg bg-white/[0.05] px-3 py-1.5 text-[10px] text-[#a5ada3]"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="mt-6 flex items-center justify-between border-t border-white/[0.06] pt-4">
-                      <span className="text-xs text-[#737b72]">
-                        Project overview
-                      </span>
-
-                      <ExternalLink
-                        size={16}
-                        className="text-[#929991] transition group-hover:text-[#b5ff65]"
-                      />
-                    </div>
+                    {Array.isArray(project.technologies) &&
+                      project.technologies.length > 0 && (
+                        <div className="mt-5 flex flex-wrap gap-2">
+                          {project.technologies.map((technology, techIndex) => (
+                            <span
+                              key={techIndex}
+                              className="rounded-lg bg-white/[0.05] px-3 py-1.5 text-[10px] text-[#b5ff65]"
+                            >
+                              {technology}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                   </div>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon={FolderKanban}
+                title="No projects extracted"
+                description="Your resume projects and their descriptions will appear here after they are extracted by Gemini."
+              />
+            )}
           </section>
 
           {/* Experience */}
           <section id="experience" className="scroll-mt-24">
             <SectionHeading
-              title="Experience"
-              subtitle="Your internships and professional journey"
-              action={
-                <button
-                  onClick={() =>
-                    alert("Experience editing will be connected later.")
-                  }
-                  className="flex items-center gap-2 text-xs font-semibold text-[#b5ff65]"
-                >
-                  <Plus size={15} />
-                  Add experience
-                </button>
-              }
+              title="Internships & Experience"
+              subtitle="Professional experience mentioned in your resume"
             />
 
-            <div className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6">
-              <div className="flex items-start gap-4">
-                <div className="rounded-xl bg-sky-400/10 p-3 text-sky-300">
-                  <BriefcaseBusiness size={22} />
-                </div>
+            {internships.length > 0 ? (
+              <div className="space-y-4">
+                {internships.map((item, index) => (
+                  <div
+                    key={index}
+                    className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6"
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className="rounded-xl bg-sky-400/10 p-3 text-sky-300">
+                        <BriefcaseBusiness size={22} />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-white">
+                          {item.role || "Role not specified"}
+                        </h3>
+                        <p className="mt-1 text-sm text-[#b5ff65]">
+                          {item.company || "Company not specified"}
+                        </p>
+                        {item.duration && (
+                          <p className="mt-2 text-xs text-[#858d83]">
+                            {item.duration}
+                          </p>
+                        )}
+                        {item.description && (
+                          <p className="mt-3 text-sm leading-6 text-[#929991]">
+                            {item.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon={BriefcaseBusiness}
+                title="No internships extracted"
+                description="Internship and experience details from your resume will be displayed here. Missing information will not be assumed."
+              />
+            )}
+          </section>
 
-                <div>
-                  <h3 className="font-semibold text-white">
-                    Experience details pending
-                  </h3>
+          {/* Certifications */}
+          <section>
+            <SectionHeading
+              title="Certifications"
+              subtitle="Certifications listed in your resume"
+            />
 
-                  <p className="mt-2 text-sm leading-6 text-[#858d83]">
-                    Add your internship roles, organization names,
-                    responsibilities and achievements to build your
-                    professional timeline.
-                  </p>
+            {certifications.length > 0 ? (
+              <div className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6">
+                <div className="space-y-3">
+                  {certifications.map((item, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-4"
+                    >
+                      <Award size={19} className="text-[#b5ff65]" />
+                      <p className="text-sm text-white">{item}</p>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
+            ) : (
+              <EmptyState
+                icon={Award}
+                title="No certifications extracted"
+                description="Certifications mentioned in your resume will appear here."
+              />
+            )}
+          </section>
+
+          {/* Achievements */}
+          <section>
+            <SectionHeading
+              title="Achievements"
+              subtitle="Achievements extracted from your resume"
+            />
+
+            {achievements.length > 0 ? (
+              <div className="rounded-2xl border border-white/[0.07] bg-[#111512] p-6">
+                <div className="space-y-3">
+                  {achievements.map((item, index) => (
+                    <div
+                      key={index}
+                      className="flex items-start gap-3 rounded-xl bg-white/[0.03] p-4"
+                    >
+                      <CircleCheck
+                        size={18}
+                        className="mt-0.5 shrink-0 text-[#b5ff65]"
+                      />
+                      <p className="text-sm leading-6 text-white">{item}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <EmptyState
+                icon={Award}
+                title="No achievements extracted"
+                description="Achievements explicitly mentioned in your resume will appear here."
+              />
+            )}
           </section>
 
           {/* Career Twin */}
@@ -786,9 +942,8 @@ function Dashboard() {
                 </h2>
 
                 <p className="mt-3 text-sm leading-7 text-[#9a9ba8]">
-                  Experience a new way to present your professional journey
-                  with an interactive avatar and recruiter-focused
-                  conversation.
+                  Let recruiters explore your professional journey through an
+                  interactive avatar and resume-grounded conversation.
                 </p>
               </div>
 
@@ -803,65 +958,59 @@ function Dashboard() {
             </div>
           </section>
 
-          {/* Presentation and profile shortcuts */}
+          {/* Shortcuts */}
           <section className="grid gap-4 lg:grid-cols-3">
             <Link
               to="/avatar-presentation"
-              className="flex items-center gap-3 rounded-xl border border-[#a3e635]/15 bg-[#111512] p-4 transition hover:border-[#a3e635]/40 hover:bg-[#a3e635]/[0.04]"
+              className="flex items-center gap-3 rounded-xl border border-[#a3e635]/15 bg-[#111512] p-4 transition hover:border-[#a3e635]/40"
             >
               <div className="rounded-xl bg-[#a3e635]/10 p-3 text-[#b5ff65]">
                 <Sparkles size={20} />
               </div>
-
               <div className="flex-1">
                 <h3 className="font-semibold text-white">
-                  Avatar Presentation Studio
+                  Avatar Presentation
                 </h3>
                 <p className="text-xs text-[#858d83]">
                   Preview your digital introduction
                 </p>
               </div>
-
               <ArrowRight size={18} className="text-[#b5ff65]" />
             </Link>
 
             <Link
               to="/share-profile"
-              className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 transition hover:border-lime-300/40 hover:bg-lime-300/5"
+              className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 transition hover:border-lime-300/40"
             >
               <div className="rounded-xl bg-violet-400/10 p-3 text-violet-300">
                 <Share2 size={20} />
               </div>
-
               <div className="flex-1">
                 <h3 className="font-semibold text-white">
                   Share Digital Resume
                 </h3>
                 <p className="text-xs text-gray-400">
-                  Create and share your professional profile
+                  Share your professional profile
                 </p>
               </div>
-
               <ArrowRight size={18} className="text-lime-300" />
             </Link>
 
             <Link
               to="/job-presentation"
-              className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 transition hover:border-lime-300/40 hover:bg-lime-300/5"
+              className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 transition hover:border-lime-300/40"
             >
               <div className="rounded-xl bg-lime-300/10 p-3 text-lime-300">
                 <BriefcaseBusiness size={20} />
               </div>
-
               <div className="flex-1">
                 <h3 className="font-semibold text-white">
-                  Job-Specific Presentation
+                  Job Presentation
                 </h3>
                 <p className="text-xs text-gray-400">
-                  Prepare your profile for a target role
+                  Prepare for a target role
                 </p>
               </div>
-
               <ArrowRight size={18} className="text-lime-300" />
             </Link>
           </section>
@@ -871,10 +1020,9 @@ function Dashboard() {
             <p>
               © 2026 RECA_AI. Your Resume. Your Digital Identity.
             </p>
-
             <p className="flex items-center gap-2">
               <CircleCheck size={13} className="text-[#a3e635]" />
-              Frontend development preview
+              Resume-powered dashboard
             </p>
           </footer>
         </div>

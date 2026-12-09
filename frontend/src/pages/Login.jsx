@@ -9,6 +9,7 @@ import {
   Fingerprint,
   ShieldCheck,
 } from "lucide-react";
+import API from "../api";
 
 function Login() {
   const [showPassword, setShowPassword] = useState(false);
@@ -16,34 +17,62 @@ function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [remember, setRemember] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
     setError("");
 
-    if (!email.trim() || !password.trim()) {
+    if (!email.trim() || !password) {
       setError("Please enter your email and password.");
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Please enter a valid email address.");
       return;
     }
 
-    // TEMPORARY DEMO LOGIN
-    // Real authentication will be connected to FastAPI.
+    try {
+      setLoading(true);
 
-    const demoUser = {
-      email: email.trim(),
-      remember,
-    };
+      const response = await API.post("/auth/login", {
+        email: email.trim(),
+        password,
+      });
 
-    localStorage.setItem("recai_demo_user", JSON.stringify(demoUser));
+      if (response.data.user) {
+        const userData = {
+          ...response.data.user,
+          remember,
+        };
 
-    navigate("/dashboard");
+        localStorage.setItem(
+          "recai_demo_user",
+          JSON.stringify(userData)
+        );
+      }
+
+      navigate("/dashboard");
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+
+      if (typeof detail === "string") {
+        setError(detail);
+      } else if (Array.isArray(detail)) {
+        setError(detail.map((item) => item.msg).join(", "));
+      } else if (err.response?.status === 401) {
+        setError("Incorrect email or password. Please try again.");
+      } else {
+        setError(
+          "Unable to sign in. Please check your backend connection and try again."
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -178,7 +207,7 @@ function Login() {
                   type="button"
                   className="text-lime-400 hover:text-lime-300"
                   onClick={() =>
-                    setError("Password recovery will be available after backend integration.")
+                    setError("Password recovery is not yet implemented.")
                   }
                 >
                   Forgot password?
@@ -196,10 +225,11 @@ function Login() {
 
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-3 rounded-xl bg-lime-400 py-4 font-bold text-black transition hover:bg-lime-300"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-3 rounded-xl bg-lime-400 py-4 font-bold text-black transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Sign In
-                <ArrowRight size={18} />
+                {loading ? "Signing in..." : "Sign In"}
+                {!loading && <ArrowRight size={18} />}
               </button>
             </form>
 

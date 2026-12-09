@@ -8,3 +8,6 @@ venv/
 .venv/
 __pycache__/
 *.pyc
+
+# Local SQLite database files
+*.db

@@ -172,19 +172,21 @@ def get_resume(resume_id: int):
 
 def get_latest_resume(user_id=None):
     connection = get_connection()
-    if user_id is not None:
-        record = connection.execute(
-            "SELECT * FROM resumes WHERE user_id = ? ORDER BY id DESC LIMIT 1",
-            (user_id,),
-        ).fetchone()
-        if record is None:
-            record = connection.execute(
-                "SELECT * FROM resumes ORDER BY id DESC LIMIT 1"
-            ).fetchone()
-    else:
-        record = connection.execute(
-            "SELECT * FROM resumes ORDER BY id DESC LIMIT 1"
-        ).fetchone()
+
+    if user_id is None:
+        connection.close()
+        return None
+
+    record = connection.execute(
+        """
+        SELECT * FROM resumes
+        WHERE user_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+        """,
+        (user_id,),
+    ).fetchone()
+
     connection.close()
     return _format_resume(record)
 

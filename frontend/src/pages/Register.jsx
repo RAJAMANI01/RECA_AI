@@ -10,10 +10,12 @@ import {
   Mail,
   LockKeyhole,
 } from "lucide-react";
+import API from "../api";
 
 function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -32,7 +34,7 @@ function Register() {
     });
   }
 
-  function handleRegister(e) {
+  async function handleRegister(e) {
     e.preventDefault();
     setError("");
 
@@ -56,23 +58,59 @@ function Register() {
       return;
     }
 
+    if (form.password.length > 128) {
+      setError("Password must not exceed 128 characters.");
+      return;
+    }
+
+    if (form.name.trim().length > 120) {
+      setError("Name must not exceed 120 characters.");
+      return;
+    }
+
+    if (form.email.trim().length > 255) {
+      setError("Email must not exceed 255 characters.");
+      return;
+    }
+
     if (form.password !== form.confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
 
-    // TEMPORARY DEMO REGISTRATION
-    // Actual account creation will be connected to FastAPI.
-    // Do not store passwords in localStorage.
+    try {
+      setLoading(true);
 
-    const demoUser = {
-      name: form.name.trim(),
-      email: form.email.trim(),
-    };
+      const response = await API.post("/auth/register", {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+      });
 
-    localStorage.setItem("recai_demo_user", JSON.stringify(demoUser));
+      // Keep the returned user details for existing frontend pages.
+      if (response.data.user) {
+        localStorage.setItem(
+          "recai_demo_user",
+          JSON.stringify(response.data.user)
+        );
+      }
 
-    navigate("/dashboard");
+      navigate("/dashboard");
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+
+      if (typeof detail === "string") {
+        setError(detail);
+      } else if (Array.isArray(detail)) {
+        setError(detail.map((item) => item.msg).join(", "));
+      } else {
+        setError(
+          "Unable to create your account. Please check your backend connection and try again."
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -264,10 +302,11 @@ function Register() {
 
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-3 rounded-xl bg-lime-400 py-4 font-bold text-black transition hover:bg-lime-300"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-3 rounded-xl bg-lime-400 py-4 font-bold text-black transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Create My Account
-                <ArrowRight size={18} />
+                {loading ? "Creating account..." : "Create My Account"}
+                {!loading && <ArrowRight size={18} />}
               </button>
             </form>
 
